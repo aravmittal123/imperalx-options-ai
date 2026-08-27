@@ -1,0 +1,198 @@
+# =============================================================================
+# ImperalX — base configuration.
+#
+# Every other config file (paper.yaml, backtest.yaml) is layered ON TOP of this
+# one via deep-merge, and environment variables override everything.
+# Nothing in the codebase may hard-code a value that appears here.
+# =============================================================================
+
+env: default
+
+runtime:
+  timezone: America/New_York
+  data_dir: ./data
+  artifact_dir: ./artifacts
+  cache_dir: ./data/cache
+  feature_store: ./data/feature_store.duckdb
+
+logging:
+  level: INFO
+  format: console          # console | json
+  audit_log: ./artifacts/audit.jsonl
+  redact_keys: [api_key, secret_key, secret, token, password, authorization]
+
+universe:
+  symbols: [SPY, QQQ, AAPL, MSFT, NVDA, AMZN, META, GOOGL, TSLA]
+  min_underlying_price: 20.0
+  max_underlying_price: 2000.0
+
+data:
+  provider: fixture         # fixture | alpaca
+  bar_timeframe: 1Day
+  bar_lookback_days: 400
+  quote_staleness_seconds: 900
+  cache_enabled: true
+  cache_ttl_seconds: 900
+
+events:
+  enabled_detectors: [earnings, macro]
+  # An event is "active" when now is inside [event_time - pre, event_time + post]
+  window_days_before: 7
+  window_days_after: 2
+  min_importance: 0.30
+
+# ---------------------------------------------------------------------------
+# Volatility engine
+# ---------------------------------------------------------------------------
+volatility:
+  realized:
+    estimator: close_to_close   # close_to_close | parkinson | garman_klass | ewma
+    lookbacks: [10, 20, 30, 60]
+    primary_lookback: 20
+    annualization_factor: 252
+    ewma_lambda: 0.94
+  implied:
+    # Which contracts feed the "ATM IV" reading
+    atm_moneyness_band: 0.05
+    min_contracts_for_reading: 2
+    risk_free_rate: 0.043
+    dividend_yield: 0.0
+    solver_tolerance: 1.0e-6
+    solver_max_iterations: 100
+  expected_move:
+    method: atm_straddle        # atm_straddle | iv_scaled | max
+    straddle_multiplier: 0.85   # empirical haircut on the raw ATM straddle price
+  term_structure:
+    near_dte_max: 30
+    far_dte_min: 45
+    contango_threshold: 0.02    # far_iv - near_iv above this => contango
+  skew:
+    delta_wings: 0.25           # compare 25-delta put vs 25-delta call
+    strike_band: 0.10           # fallback: +/-10% strikes when deltas unavailable
+
+# ---------------------------------------------------------------------------
+# Options analyzer
+# ---------------------------------------------------------------------------
+options:
+  expirations:
+    min_dte: 7
+    max_dte: 60
+    prefer_dte: 30
+    # When an event exists, prefer the first expiration strictly after it
+    require_expiry_after_event: true
+  strikes:
+    max_strikes_per_side: 25
+    moneyness_band: 0.25        # keep strikes within +/-25% of spot
+  liquidity:
+    min_open_interest: 100
+    min_volume: 10
+    max_spread_pct: 0.10        # (ask-bid)/mid
+    max_spread_abs: 0.50
+    min_bid: 0.05
+    # weights used to build a 0..1 liquidity score
+    weights:
+      spread: 0.45
+      open_interest: 0.25
+      volume: 0.20
+      depth: 0.10
+
+# ---------------------------------------------------------------------------
+# Regime engine
+# ---------------------------------------------------------------------------
+regime:
+  classifier: deterministic
+  trend:
+    fast_ma: 20
+    slow_ma: 50
+    slope_lookback: 10
+    # |z| of (fast-slow)/atr below this => neutral
+    neutral_band: 0.35
+  volatility:
+    lookback_days: 252
+    low_percentile: 0.30
+    high_percentile: 0.70
+  market_condition:
+    adx_lookback: 14
+    trending_threshold: 22.0
+    range_threshold: 16.0
+    efficiency_lookback: 20
+
+# ---------------------------------------------------------------------------
+# Strategy candidate generation
+# ---------------------------------------------------------------------------
+strategies:
+  max_candidates_per_strategy: 6
+  max_total_candidates: 30
+  contract_multiplier: 100
+
+# ---------------------------------------------------------------------------
+# Scoring — weights MUST sum to 1.0 (validated at load time)
+# ---------------------------------------------------------------------------
+scoring:
+  weights:
+    expected_edge: 0.30
+    regime_fit: 0.20
+    historical_performance: 0.15
+    liquidity: 0.10
+    transaction_cost: 0.10
+    risk_efficiency: 0.15
+  # Below this score the selector returns NO_TRADE
+  min_strategy_score: 0.65
+  min_confidence: 0.55
+  # Shrink historical score toward 0.5 when the sample is small (Bayesian-ish)
+  historical_prior_weight: 20
+  historical_prior_mean: 0.50
+
+# ---------------------------------------------------------------------------
+# Transaction costs (also used by the backtester)
+# ---------------------------------------------------------------------------
+costs:
+  commission_per_contract: 0.65
+  regulatory_fee_per_contract: 0.03
+  # Fraction of the bid/ask spread paid on entry and exit. 0.5 = pay half-spread.
+  slippage_spread_fraction: 0.5
+  # Extra slippage in ticks when liquidity score is poor
+  illiquidity_penalty_ticks: 1.0
+  tick_size: 0.01
+
+# ---------------------------------------------------------------------------
+# Backtesting
+# ---------------------------------------------------------------------------
+backtest:
+  start: null
+  end: null
+  initial_equity: 100000.0
+  entry_time: close           # decisions use bars available at this point in time
+  hold_days: 5
+  exit_rule: fixed_days       # fixed_days | expiry | target_or_stop
+  profit_target_pct: 0.60     # of max profit (or of debit paid for long premium)
+  stop_loss_pct: 0.50         # of debit paid
+  max_concurrent_positions: 5
+  out_of_sample_split: 0.30   # last 30% of the window is held out
+  warmup_days: 60
+
+# ---------------------------------------------------------------------------
+# Execution
+# ---------------------------------------------------------------------------
+execution:
+  mode: paper
+  provider: simulator
+  order_type: limit
+  limit_price_rule: mid_plus_edge   # mid | mid_plus_edge | marketable
+  limit_edge_ticks: 2
+  time_in_force: day
+  max_legs: 4                       # Alpaca "mleg" order class supports up to 4
+  poll_interval_seconds: 5
+  poll_timeout_seconds: 60
+  reconcile_on_start: true
+  dry_run: false
+
+llm:
+  provider: openai
+  model: gpt-4o-mini
+  temperature: 0.0
+  max_tokens: 1200
+  timeout_seconds: 45
+  # Hard guardrail: the LLM may never author these fields on a candidate.
+  forbidden_output_fields:
+    [max_loss, max_profit, break_even, greeks, quotes, position_size, risk_approved]

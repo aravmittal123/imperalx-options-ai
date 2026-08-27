@@ -1,0 +1,70 @@
+# =============================================================================
+# ImperalX — risk configuration.
+#
+# The risk engine is deterministic and holds VETO authority. Nothing in the
+# agent graph, the LLM, the dashboard or the execution layer may override a
+# rejection produced from these limits.
+# =============================================================================
+
+risk:
+  # ---- Per-trade ----
+  max_risk_per_trade: 0.01        # fraction of equity that may be lost on one trade
+  max_notional_per_trade: 0.05    # fraction of equity in gross premium/notional
+  min_contracts: 1
+  max_contracts_per_trade: 20
+
+  # ---- Portfolio ----
+  max_portfolio_exposure: 0.20    # sum of max_loss across open positions / equity
+  max_open_positions: 8
+  max_positions_per_symbol: 1
+  max_positions_per_strategy: 3
+  max_positions_per_event: 2
+  max_positions_per_sector: 3
+  max_correlated_exposure: 0.12   # exposure across positions in the same cluster
+
+  # ---- Drawdown ladder ----
+  # Evaluated top-down; the first breached rung applies.
+  max_drawdown: 0.10              # hard stop: no new trades at or beyond this
+  drawdown_ladder:
+    - threshold: 0.04
+      size_multiplier: 0.75
+      label: "soft: size reduced to 75%"
+    - threshold: 0.07
+      size_multiplier: 0.50
+      label: "elevated: size reduced to 50%"
+    - threshold: 0.10
+      size_multiplier: 0.0
+      label: "hard stop: trading halted"
+  daily_loss_limit: 0.03          # fraction of start-of-day equity
+
+  # ---- Liquidity gate ----
+  liquidity:
+    min_liquidity_score: 0.45
+    max_spread_pct: 0.10
+    min_open_interest: 100
+    min_volume: 10
+    min_bid: 0.05
+    # A leg's size may not exceed this fraction of its open interest
+    max_size_vs_open_interest: 0.02
+
+  # ---- Quality gate ----
+  quality:
+    min_strategy_score: 0.65
+    min_confidence: 0.55
+    min_expected_edge: 0.0        # reject non-positive expected edge outright
+    max_cost_to_max_profit: 0.80  # debit must not exceed 80% of max profit
+    require_defined_risk: true    # undefined-risk structures are always vetoed
+
+  # ---- Structural guards ----
+  structural:
+    max_legs: 4
+    allow_naked_short_options: false
+    require_expiry_after_event: true
+    min_dte: 5
+    max_dte: 75
+
+  # ---- Sizing ----
+  sizing:
+    method: risk_budget           # risk_budget | fixed_contracts | kelly_fraction
+    kelly_fraction_cap: 0.25
+    round_down: true

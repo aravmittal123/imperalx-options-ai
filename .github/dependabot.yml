@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  # A trading system's dependency surface is part of its risk surface. Weekly is
+  # frequent enough to keep patches close and rare enough that reviewers still
+  # read the diffs — a daily cadence produces PRs nobody opens.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Tooling churns; grouping keeps it to one reviewable PR.
+      dev-tooling:
+        patterns:
+          - ruff
+          - mypy
+          - pytest*
+          - types-*
+      # Numerical and market-data libraries are grouped but never auto-merged:
+      # a silent change in pandas or numpy semantics can move every number the
+      # system produces without failing a single test.
+      numerics:
+        patterns:
+          - numpy
+          - pandas
+          - scipy
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: "ci"

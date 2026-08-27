@@ -1,0 +1,92 @@
+# =============================================================================
+# ImperalX — strategy registry configuration.
+#
+# Adding a strategy = new module under strategies/ + an entry here.
+# No change to the risk engine, execution layer, dashboard or agent graph.
+# =============================================================================
+
+strategies:
+
+  long_straddle:
+    enabled: true
+    module: imperalx.strategies.straddle
+    class: LongStraddle
+    thesis: "Realized movement may exceed the movement currently priced by the ATM straddle."
+    params:
+      target_dte: 30
+      max_iv_rv_ratio: 1.35        # do not buy premium priced far above realized vol
+      min_expected_move_edge: 0.05 # required (forecast move - priced move) / spot
+      max_debit_pct_of_spot: 0.09
+    regimes:
+      volatility: [low, normal]
+      trend: [bullish, bearish, neutral]
+      market_condition: [transitional, range_bound, trending]
+      event: [event_active, normal]
+
+  long_strangle:
+    enabled: true
+    module: imperalx.strategies.strangle
+    class: LongStrangle
+    thesis: "Same volatility thesis as the straddle, cheaper, but requires a larger move."
+    params:
+      target_dte: 30
+      wing_delta: 0.30
+      fallback_wing_moneyness: 0.05
+      max_iv_rv_ratio: 1.45
+      max_debit_pct_of_spot: 0.06
+    regimes:
+      volatility: [low, normal]
+      trend: [bullish, bearish, neutral]
+      market_condition: [transitional, range_bound, trending]
+      event: [event_active, normal]
+
+  bull_call_spread:
+    enabled: true
+    module: imperalx.strategies.bull_call_spread
+    class: BullCallSpread
+    thesis: "Defined-risk bullish expression; caps cost and vega relative to a long call."
+    params:
+      target_dte: 30
+      long_delta: 0.55
+      width_pct_of_spot: 0.05
+      min_reward_to_risk: 1.30
+    regimes:
+      volatility: [low, normal, high]
+      trend: [bullish]
+      market_condition: [trending, transitional]
+      event: [event_active, normal]
+
+  bear_put_spread:
+    enabled: true
+    module: imperalx.strategies.bear_put_spread
+    class: BearPutSpread
+    thesis: "Defined-risk bearish expression; the directional counterpart to the bull call spread."
+    params:
+      target_dte: 30
+      long_delta: 0.55
+      width_pct_of_spot: 0.05
+      min_reward_to_risk: 1.30
+    regimes:
+      volatility: [low, normal, high]
+      trend: [bearish]
+      market_condition: [trending, transitional]
+      event: [event_active, normal]
+
+  defined_risk_range:
+    # Short premium, but ALWAYS with long wings. Naked selling is never permitted.
+    enabled: true
+    module: imperalx.strategies.defined_risk_range
+    class: DefinedRiskRange
+    thesis: "Sell overpriced premium inside an expected range with bought wings capping loss."
+    params:
+      target_dte: 30
+      short_delta: 0.20
+      wing_width_pct_of_spot: 0.04
+      min_iv_rv_ratio: 1.20        # only sell premium when IV is rich vs realized
+      min_credit_to_width: 0.18
+      max_credit_to_width: 0.50
+    regimes:
+      volatility: [high, normal]
+      trend: [neutral]
+      market_condition: [range_bound]
+      event: [normal]              # deliberately NOT traded into a binary event

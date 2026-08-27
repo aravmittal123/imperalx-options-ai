@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "fix/**", "research/**"]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # CI never reaches a broker. These are set explicitly so that if any code path
+  # ever tried to, it would fail loudly on the paper-mode check rather than
+  # silently picking up an ambient credential.
+  ALPACA_PAPER: "true"
+  EXECUTION_MODE: backtest
+  EXECUTION_PROVIDER: simulator
+  LLM_DISABLED: "true"
+
+jobs:
+  quality:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Import check
+        # Every module must import with no optional dependency installed.
+        run: |
+          python - <<'PY'
+          import importlib, pkgutil, sys
+          import imperalx
+
+          failed = []
+          for module in pkgutil.walk_packages(imperalx.__path__, "imperalx."):
+              try:
+                  importlib.import_module(module.name)
+              except Exception as exc:
+                  failed.append(f"{module.name}: {type(exc).__name__}: {exc}")
+          if failed:
+              print("Modules that failed to import without optional dependencies:")
+              for line in failed:
+                  print("  " + line)
+              sys.exit(1)
+          print("all modules import cleanly with core dependencies only")
+          PY
+
+      - name: Ruff (lint)
+        run: ruff check src tests scripts dashboard
+
+      - name: Ruff (format)
+        run: ruff format --check src tests scripts dashboard
+
+      - name: MyPy
+        run: mypy
+
+      - name: Tests
+        run: pytest --cov=imperalx --cov-report=term-missing
+
+      - name: Doctor
+        run: imperalx doctor --env backtest
+
+      - name: Smoke test
+        # Asserts all three decision paths are reachable: approved, vetoed, no_trade.
+        run: python scripts/smoke_test.py
+
+      - name: Scripted demo
+        # The demo is a deliverable; a broken demo is a broken build. `--quick`
+        # skips the paper session, which the session tests already cover.
+        run: python scripts/demo.py --quick --no-colour
+
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -e ".[dev,dashboard]"
+
+      - name: Render every view
+        # Streamlit fails at render time, not import time: without this a broken
+        # page is invisible until someone opens that tab.
+        run: pytest tests/dashboard -v
+
+  safety:
+    name: Safety invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -e ".[dev]"
+
+      - name: No committed secrets
+        run: |
+          set -e
+          if git ls-files | grep -E '(^|/)\.env$|^secrets/|^credentials/'; then
+            echo "::error::a secret file is tracked in git"
+            exit 1
+          fi
+          echo "no secret files tracked"
+
+      - name: Paper-mode invariants
+        run: pytest tests/unit/test_config_safety.py -v
+
+      - name: Risk veto invariants
+        run: pytest tests/risk tests/execution -v
+
+      - name: No live-trading path exists
+        run: |
+          set -e
+          # `paper=False` must appear nowhere. The only `paper=` in the codebase
+          # is the hard-coded `paper=True` in the Alpaca clients.
+          if grep -rn "paper=False" src/ ; then
+            echo "::error::a live-trading client construction was found"
+            exit 1
+          fi
+          echo "no live-trading path found"

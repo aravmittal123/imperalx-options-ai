@@ -1,0 +1,14 @@
+# Minimal set required to run the quant core, backtester, risk engine and tests.
+# No broker SDK, no LLM, no dashboard. This is what CI installs.
+pydantic>=2.6
+pydantic-settings>=2.2
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+PyYAML>=6.0
+typer>=0.12
+rich>=13.7
+python-dotenv>=1.0
+pytest>=8.0
+ruff>=0.5
+mypy>=1.10

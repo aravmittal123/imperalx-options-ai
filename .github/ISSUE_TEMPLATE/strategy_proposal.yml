@@ -1,0 +1,81 @@
+name: Strategy proposal
+description: Propose a new options strategy module
+labels: [strategy, research]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A strategy is a hypothesis about when a structure has edge — not a
+        structure someone likes. The questions below are the ones a reviewer
+        will ask anyway; answering them here is faster than answering them in a
+        PR thread. See `CONTRIBUTING.md` for what the PR itself must contain.
+
+  - type: input
+    id: name
+    attributes:
+      label: Strategy name
+      placeholder: calendar_spread
+    validations:
+      required: true
+
+  - type: textarea
+    id: thesis
+    attributes:
+      label: Thesis
+      description: >-
+        In one paragraph: what market condition is this exploiting, and why
+        would that edge persist rather than be arbitraged away?
+    validations:
+      required: true
+
+  - type: textarea
+    id: regime
+    attributes:
+      label: Which regimes should it fire in?
+      description: >-
+        Name the trend / volatility / condition / event combinations, and say
+        which ones it should explicitly decline — a strategy with no NO_TRADE
+        regimes has not been thought through.
+    validations:
+      required: true
+
+  - type: textarea
+    id: structure
+    attributes:
+      label: Structure
+      description: >-
+        Legs, strike selection rule, expiration selection rule. State whether
+        the maximum loss is bounded, and note that the payoff analyser will
+        derive that independently — a claim here does not set it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: edge
+    attributes:
+      label: How is expected edge estimated?
+      description: >-
+        The scorer needs a signed expected-edge estimate. Which distribution,
+        which inputs, and what happens when an input is unavailable?
+    validations:
+      required: true
+
+  - type: textarea
+    id: failure
+    attributes:
+      label: How does it lose money?
+      description: >-
+        The most useful section. Name the market path that hurts most, and the
+        conditions under which the thesis is simply wrong.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: requirements
+    attributes:
+      label: Before opening a PR
+      options:
+        - label: Backtest results across at least two regimes, with sample sizes
+        - label: Unit tests for strike/expiration selection and the decline paths
+        - label: Defaults added to `configs/strategies.yaml` — no constants in code
+        - label: The module returns no candidate rather than a weak one when inputs are missing

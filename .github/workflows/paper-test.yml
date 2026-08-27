@@ -1,0 +1,42 @@
+name: Paper connectivity (manual)
+
+# Deliberately manual-only. CI must never place an order, even a paper one, on a
+# schedule — an automated job that trades is an automated job nobody is watching.
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: Symbol to verify against
+        required: false
+        default: SPY
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Alpaca paper connectivity (read-only)
+    runs-on: ubuntu-latest
+    environment: paper-trading      # requires an approver, if configured
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      ALPACA_PAPER: "true"
+      ALPACA_BASE_URL: https://paper-api.alpaca.markets
+      EXECUTION_MODE: paper
+      EXECUTION_PROVIDER: alpaca_api
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -e ".[alpaca,dev]"
+
+      - name: Verify (places no orders)
+        run: python scripts/verify_alpaca.py --env paper
+
+      - name: Dry-run one decision cycle
+        run: imperalx paper run --env paper --symbols ${{ inputs.symbol }} --dry-run

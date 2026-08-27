@@ -1,0 +1,84 @@
+name: Bug report
+description: Something behaves differently from what the code says it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste API keys, secret keys, account numbers or order ids.**
+        `imperalx doctor` redacts credentials; raw log lines may not.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you observed, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: >-
+        The exact command, environment and `--asof` date. A decision the system
+        made is reproducible from those three things — without them it usually
+        is not.
+      placeholder: |
+        imperalx strategy evaluate --symbol SPY --env backtest --asof 2025-01-20 --why
+      render: shell
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Risk engine / veto
+        - Strategy or scoring
+        - Regime or volatility
+        - Options pricing / Greeks
+        - Backtesting
+        - Paper session / execution
+        - Data providers
+        - Dashboard
+        - CLI
+        - Agent graph / LLM
+        - Config or setup
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: severity
+    attributes:
+      label: Does this affect a safety invariant?
+      description: >-
+        Tick anything that applies. These are treated as the highest priority
+        regardless of how small the reproduction looks.
+      options:
+        - label: A trade was executed without an approving risk decision
+        - label: A rejected decision carried a non-zero size
+        - label: The system reached a non-paper endpoint, or started outside paper mode
+        - label: A credential appeared in a log, an artifact, or a committed file
+        - label: The backtester and the live path disagreed on the same input
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Relevant output, with credentials removed.
+      render: shell
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: "git rev-parse --short HEAD"
+
+  - type: input
+    id: python
+    attributes:
+      label: Python and OS
+      placeholder: "3.11.9, macOS 14"

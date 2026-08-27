@@ -1,0 +1,55 @@
+name: Feature request
+description: Propose a change that is not a strategy
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation, not the solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which layer?
+      options:
+        - Risk engine
+        - Strategies / scoring
+        - Regime / volatility
+        - Backtesting
+        - Execution / paper session
+        - Data providers
+        - Dashboard
+        - CLI
+        - Agent graph / LLM
+        - Docs or tooling
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Invariants this change must not break
+      description: >-
+        Tick to confirm you have considered each. A change that needs one of
+        these relaxed is a design discussion, not a feature request.
+      options:
+        - label: The risk engine keeps veto authority; no component can override a rejection
+        - label: Paper mode stays enforced at startup; no UI or flag switches to live
+        - label: NO_TRADE remains a valid, common outcome
+        - label: New behaviour is configurable in `configs/`, not hard-coded
+        - label: Research and production keep sharing one implementation, not two
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

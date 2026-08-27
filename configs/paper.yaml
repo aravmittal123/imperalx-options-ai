@@ -1,0 +1,21 @@
+# Layered on top of default.yaml for live paper trading.
+env: paper
+
+data:
+  provider: alpaca
+
+execution:
+  mode: paper
+  provider: alpaca_api
+  reconcile_on_start: true
+  dry_run: false
+
+logging:
+  level: INFO
+  format: json
+
+universe:
+  symbols: [SPY, QQQ, AAPL, MSFT, NVDA]
+
+backtest:
+  initial_equity: 100000.0
